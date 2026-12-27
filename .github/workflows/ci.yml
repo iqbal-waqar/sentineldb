@@ -45,3 +45,45 @@ jobs:
         run: |
           cp .env.example .env
           docker compose -f docker-compose.yml -f docker-compose.langfuse.yml config --quiet
+
+  deploy:
+    # CD: after the tests and the image build pass on main, update the Azure VM.
+    runs-on: ubuntu-latest
+    needs: [test, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency: production
+    environment:
+      name: production
+      url: https://sentineldb-project.centralindia.cloudapp.azure.com
+    env:
+      VM_HOST: ${{ secrets.VM_HOST }}
+    steps:
+      - name: Skip when the deploy secrets are not set
+        if: env.VM_HOST == ''
+        run: echo "::notice::Add VM_HOST, VM_USER, VM_SSH_KEY and VM_KNOWN_HOSTS secrets to enable deploys."
+      - name: Set up SSH
+        if: env.VM_HOST != ''
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.VM_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.VM_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Pull the new code and restart the containers
+        if: env.VM_HOST != ''
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.VM_USER }}@$VM_HOST" bash -se <<EOF
+          set -euo pipefail
+          cd ~/SentinelDB
+          git fetch --quiet origin main
+          git reset --quiet --hard ${{ github.sha }}
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build db mcp app caddy
+          docker image prune -f >/dev/null
+          EOF
+      - name: Check the live site
+        if: env.VM_HOST != ''
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS https://sentineldb-project.centralindia.cloudapp.azure.com/health; then exit 0; fi
+            sleep 5
+          done
+          echo "Site did not become healthy" && exit 1

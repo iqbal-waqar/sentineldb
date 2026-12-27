@@ -71,6 +71,13 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build db
 
 Caddy gets a Let's Encrypt certificate automatically. The database and MCP ports stay private.
 
+### CI/CD
+
+[GitHub Actions](.github/workflows/ci.yml) runs on every push: lint, all tests with a real PostgreSQL, the
+incident reproduction, and a Docker build. When everything passes on `main`, it deploys to the Azure VM over SSH
+and checks that the live site is healthy. The deploy needs the repository secrets `VM_HOST`, `VM_USER`,
+`VM_SSH_KEY` and `VM_KNOWN_HOSTS`.
+
 ## The Exercise, Task by Task
 
 | Task | Where |
