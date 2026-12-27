@@ -1,0 +1,82 @@
+// Grafana Alloy: ships two log streams to Loki.
+//  1. SentinelDB's audit log (one JSON line per tool call), job="sentineldb-audit"
+//  2. PostgreSQL's own log (every ai_reader statement, connections, errors), job="postgres"
+
+// ---------- 1. SentinelDB audit log ----------
+local.file_match "audit" {
+  path_targets = [{"__path__" = "/var/log/sentineldb/audit.jsonl", "job" = "sentineldb-audit"}]
+}
+
+loki.source.file "audit" {
+  targets    = local.file_match.audit.targets
+  forward_to = [loki.process.audit.receiver]
+}
+
+loki.process "audit" {
+  stage.json {
+    expressions = {
+      outcome          = "outcome",
+      source           = "source",
+      tool             = "tool",
+      write_attempt    = "write_attempt",
+      sensitive_access = "sensitive_access",
+      ts               = "timestamp",
+    }
+  }
+  // Low-cardinality fields become labels; user, question and SQL stay in the line (filter with | json).
+  stage.labels {
+    values = {
+      outcome          = "",
+      source           = "",
+      tool             = "",
+      write_attempt    = "",
+      sensitive_access = "",
+    }
+  }
+  stage.timestamp {
+    source = "ts"
+    format = "RFC3339"
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+// ---------- 2. PostgreSQL container log ----------
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "postgres" {
+  targets = discovery.docker.containers.targets
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "db"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "postgres" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.postgres.output
+  labels     = {"job" = "postgres"}
+  forward_to = [loki.process.postgres.receiver]
+}
+
+loki.process "postgres" {
+  stage.regex {
+    expression = "user=(?P<db_user>[^ ]+) db=(?P<db_name>[^ ]+).*?(?P<level>LOG|ERROR|FATAL|WARNING|STATEMENT):"
+  }
+  stage.labels {
+    values = { db_user = "", level = "" }
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

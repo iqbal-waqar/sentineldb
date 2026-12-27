@@ -1,0 +1,140 @@
+# SentinelDB: database, MCP server, web app, and log monitoring (Loki + Alloy + Grafana).
+#   cp .env.example .env   # fill in OPENAI_API_KEY and passwords
+#   docker compose up -d --build
+# Add LLM tracing with self-hosted Langfuse:
+#   docker compose -f docker-compose.yml -f docker-compose.langfuse.yml up -d --build
+#
+#   Web app     http://localhost:8000      Grafana   http://localhost:3000
+#   MCP server  http://localhost:8001/mcp  Langfuse  http://localhost:3001
+#
+# Ports listen on this computer only. Set BIND_ADDRESS=0.0.0.0 to open them to the network
+# (then use strong passwords and put HTTPS in front).
+
+x-app-env: &app-env
+  AI_DATABASE_URL: postgresql://ai_reader:${AI_READER_PASSWORD:-ai_reader_change_me}@db:5432/erp
+  APP_DATABASE_URL: postgresql://sentinel_app:${SENTINEL_APP_PASSWORD:-sentinel_app_change_me}@db:5432/erp
+  AUDIT_LOG_PATH: /app/logs/audit.jsonl
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+  LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+  LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+  LANGFUSE_HOST: ${LANGFUSE_DOCKER_HOST:-http://langfuse-web:3000}
+  MCP_TOKEN: ${MCP_TOKEN:?Set MCP_TOKEN in .env (openssl rand -hex 32)}
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: erp
+      AI_READER_PASSWORD: ${AI_READER_PASSWORD:-ai_reader_change_me}
+      SENTINEL_APP_PASSWORD: ${SENTINEL_APP_PASSWORD:-sentinel_app_change_me}
+      ERP_APP_PASSWORD: ${ERP_APP_PASSWORD:-erp_app}
+    # Every statement by ai_reader is logged (log_statement=all is set on that role),
+    # plus connections and errors. Alloy ships these logs to Loki.
+    command:
+      - postgres
+      - -c
+      - log_line_prefix=%m [%p] user=%u db=%d app=%a
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      - -c
+      - log_min_error_statement=error
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:55433:5432"
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d erp"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mcp:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "sentineldb.server", "--transport", "http", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      <<: *app-env
+      MCP_ALLOWED_HOSTS: mcp:8001,localhost:8001,127.0.0.1:8001
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8001:8001"
+    volumes:
+      - audit_logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      MCP_URL: http://mcp:8001/mcp
+      SECRET_KEY: ${SECRET_KEY:-change-me-to-a-long-random-string}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-please}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8000:8000"
+    volumes:
+      - audit_logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+      mcp:
+        condition: service_started
+
+  loki:
+    image: grafana/loki:3.5.0
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/config.yaml"]
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:3100:3100"
+    volumes:
+      - ./observability/loki/config.yaml:/etc/loki/config.yaml:ro
+      - loki_data:/loki
+
+  alloy:
+    image: grafana/alloy:v1.9.0
+    restart: unless-stopped
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data",
+              "/etc/alloy/config.alloy"]
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:12345:12345"
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - audit_logs:/var/log/sentineldb:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:12.0.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-please}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/sentineldb.json
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:3000:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - loki
+
+volumes:
+  pgdata:
+  audit_logs:
+  loki_data:
+  grafana_data:

@@ -1,0 +1,26 @@
+[project]
+name = "sentineldb"
+version = "1.0.0"
+description = "Zero-trust security for AI-powered databases: a read-only MCP server, OpenAI agent and audit trail."
+requires-python = ">=3.12"
+readme = "README.md"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["legacy"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E701", "B008"]
+
+[tool.coverage.run]
+source = ["src/sentineldb", "api"]

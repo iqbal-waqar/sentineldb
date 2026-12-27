@@ -1,0 +1,28 @@
+# Production on one server (for example an Azure VM): Caddy serves HTTPS on 80/443 and is the
+# only thing reachable from the internet. Everything else keeps listening on 127.0.0.1.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build db mcp app caddy
+# Needs SITE_ADDRESS in .env, e.g. sentineldb-yourname.centralindia.cloudapp.azure.com
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+  app:
+    environment:
+      COOKIE_SECURE: "true"   # the session cookie is only sent over HTTPS
+
+volumes:
+  caddy_data:
+  caddy_config:

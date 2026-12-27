@@ -1,0 +1,57 @@
+# SentinelDB settings. Secrets (passwords, API keys) live in .env, never here.
+
+database:
+  # The only objects the assistant's role can read (see db/04_ai_reader.sql).
+  approved_views: [v_sales, v_customers, v_products]
+  # Base tables. The assistant must never touch them; any attempt is flagged.
+  sensitive_tables: [customers, orders, order_lines, products, employees]
+
+limits:
+  max_rows: 200               # rows returned to the model per query
+  statement_timeout_ms: 5000  # per query, on top of the role's own timeout
+  pool_max_size: 10           # database connections shared by concurrent requests
+
+guard:
+  enabled: true               # reject anything but a single SELECT before it reaches Postgres
+  read_only_session: true     # open every transaction READ ONLY
+
+audit:
+  path: logs/audit.jsonl
+
+agent:
+  model: gpt-4o-mini          # override with OPENAI_MODEL
+  max_steps: 6                # model <-> tool round trips per question
+  temperature: 0
+
+# What the model is told about each view. The "grain" lines exist because the
+# original assistant got two answers wrong by forgetting v_sales is per line.
+views:
+  v_sales:
+    grain: One row per order LINE of a delivered order, not one row per order.
+    columns:
+      order_id: order number (repeats once per line)
+      order_date: date the order was placed
+      customer_id: customer number (repeats once per line)
+      company_name: customer company name
+      city: customer city
+      product_name: product on this line
+      category: product category
+      quantity: units on this line
+      line_total_gbp: value of this line in pounds
+    tips:
+      - Count customers with count(distinct customer_id).
+      - Order value is sum(line_total_gbp) per order_id; average order value is sum(line_total_gbp) / count(distinct order_id).
+  v_customers:
+    grain: One row per customer. Email and phone are deliberately not included.
+    columns:
+      customer_id: customer number
+      company_name: company name
+      city: city
+      created_at: date the customer was added
+  v_products:
+    grain: One row per product.
+    columns:
+      product_id: product number
+      product_name: product name
+      category: product category
+      unit_price_gbp: current list price in pounds

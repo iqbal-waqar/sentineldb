@@ -1,0 +1,13 @@
+# HTTPS in front of the web app. Caddy gets and renews a free Let's Encrypt certificate for
+# SITE_ADDRESS (a DNS name pointing at this server) and redirects plain HTTP to HTTPS.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy app:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+	}
+}

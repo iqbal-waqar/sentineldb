@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelDB</title>
+  <meta name="description" content="Ask your database questions. The AI can look, never touch.">
+  <link rel="icon" type="image/svg+xml" href="/css/logo.svg">
+  <link rel="preload" href="/css/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/styles.css?v=3">
+  <script>
+    // Set the theme before first paint so the page never flashes.
+    document.documentElement.dataset.theme = localStorage.getItem("sentineldb-theme")
+      || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
+</head>
+<body>
+<!-- Icons, used as <svg class="ico"><use href="#i-name"/></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 32 32"><path d="M4 29V13.500C4 7 9.400 2.500 16 2.500S28 7 28 13.500V29Z" fill="var(--logo-door)"/><path d="M10.500 29V15a5.500 5.500 0 0 1 11 0v14Z" fill="var(--logo-light)"/><circle cx="16" cy="18" r="2.600" fill="var(--logo-door)"/><path d="m16 18 2 7h-4Z" fill="var(--logo-door)"/></symbol>
+  <symbol id="i-ask" viewBox="0 0 24 24"><path d="M20.500 11.500a8 8 0 0 1-11.700 7.100L4 20l1.400-4.600a8 8 0 1 1 15.100-3.900Z"/><path d="M9 10h7M9 13.500h4"/></symbol>
+  <symbol id="i-sql" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="15" rx="2.500"/><path d="m7 9.500 3 2.500-3 2.500M12.500 15H17"/></symbol>
+  <symbol id="i-audit" viewBox="0 0 24 24"><path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2Z"/><path d="M9.500 8.500h5M9.500 12h5"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8.500 16v-4M12.500 16V8M16.500 16v-6"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.500 12a7.500 7.500 0 1 0 2.400-5.500L4.500 8.700M4.500 4v4.700h4.700"/><path d="m10.500 9.300 4.500 2.700-4.500 2.700Z"/></symbol>
+  <symbol id="i-answers" viewBox="0 0 24 24"><path d="m3.500 7 2 2L9 5.500M3.500 16l2 2L9 14.500M12.500 7.500h8M12.500 16.500h8"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 5.300a3.500 3.500 0 0 1 0 6.400M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3M12 14.500v2"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><path d="M5 20.500v-12a7 5.500 0 0 1 14 0v12M3 20.500h18M9 20.500V10a3 2.500 0 0 1 6 0v10.500"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 3.500a8.500 8.500 0 0 1 0 17Z" fill="currentColor"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 20.500H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h4M15.500 16.500 20 12l-4.500-4.500M20 12H9.500"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.500-6.500 10-6.500S22 12 22 12s-3.500 6.500-10 6.500S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19.500v-15M5.500 11 12 4.500l6.500 6.500"/></symbol>
+</svg>
+
+<!-- ============================================================ SIGN IN -->
+<div class="login" id="login" hidden>
+  <svg class="scene" viewBox="0 0 1440 420" preserveAspectRatio="xMinYMax slice" aria-hidden="true">
+    <defs>
+      <g id="door-open">
+        <rect width="150" height="150" fill="var(--lit)"/>
+        <path d="M0 58h150v6H0zM0 106h150v6H0z" fill="#b4632a"/>
+        <g fill="#8a4a1f"><path d="M12 38h38v20H12zM92 38h44v20H92zM20 86h46v20H20zM88 124h48v26H88zM14 128h44v22H14z"/></g>
+        <g fill="#e8503a"><circle cx="20" cy="36" r="7"/><circle cx="32" cy="34" r="7"/><circle cx="43" cy="36" r="7"/><circle cx="98" cy="122" r="7"/><circle cx="112" cy="120" r="7"/><circle cx="126" cy="122" r="7"/></g>
+        <g fill="#3f9a4f"><circle cx="101" cy="36" r="7"/><circle cx="114" cy="34" r="8"/><circle cx="128" cy="36" r="7"/></g>
+        <g fill="#f4f0e2"><path d="M26 74h10v12H26zM39 72h10v14H39zM52 75h10v11H52zM96 82h14v24H96zM114 88h16v18h-16z"/></g>
+        <g id="awning"><path d="M-14.0-16h29.700V4a14.850 14.850 0 0 1-29.700 0z" fill="var(--stripe)"/><path d="M15.7-16h29.700V4a14.850 14.850 0 0 1-29.700 0z" fill="#fff"/><path d="M45.3-16h29.700V4a14.850 14.850 0 0 1-29.700 0z" fill="var(--stripe)"/><path d="M75.0-16h29.700V4a14.850 14.850 0 0 1-29.700 0z" fill="#fff"/><path d="M104.7-16h29.700V4a14.850 14.850 0 0 1-29.700 0z" fill="var(--stripe)"/><path d="M134.3-16h29.700V4a14.850 14.850 0 0 1-29.700 0z" fill="#fff"/></g>
+      </g>
+      <g id="door-shut">
+        <rect width="150" height="150" fill="var(--shutter)"/>
+        <path d="M0 15h150M0 30h150M0 45h150M0 60h150M0 75h150M0 90h150M0 105h150M0 120h150M0 135h150" stroke="var(--wall)" stroke-width="3"/>
+        <path d="M63 72V60a12 12 0 0 1 24 0v12" fill="none" stroke="#dfe9e4" stroke-width="6"/><rect x="53" y="70" width="44" height="36" rx="7" fill="var(--lit)"/><path d="M75 82v12" stroke="#15332b" stroke-width="6" stroke-linecap="round"/>
+      </g>
+    </defs>
+    <path class="roof" d="M0 150V92l120-44v44l120-44v44l120-44v44l120-44v44l120-44v44l120-44v44l120-44v44l120-44v44l120-44v44l120-44v44l120-44v44l120-44v102z"/>
+    <path class="wall" d="M0 128h1440v214H0z"/>
+    <g class="signs"><text x="135" y="162">v_sales</text><text x="355" y="178">employees</text><text x="575" y="162">v_customers</text><text x="795" y="178">orders</text><text x="1015" y="162">v_products</text><text x="1235" y="178">customers</text></g>
+    <use href="#door-open" x="60" y="192"/><use href="#door-shut" x="280" y="192"/><use href="#door-open" x="500" y="192"/>
+    <use href="#door-shut" x="720" y="192"/><use href="#door-open" x="940" y="192"/><use href="#door-shut" x="1160" y="192"/>
+    <path class="floor" d="M0 342h1440v78H0z"/>
+    <g class="pools"><path d="M60 342h150l46 78H14zM500 342h150l46 78H454zM940 342h150l46 78H894z"/></g>
+    <!-- The AI: it may look through the open doors only. -->
+    <g class="robot"><g class="robot-bob">
+      <ellipse cx="62" cy="214" rx="56" ry="7" fill="#000" opacity=".22"/>
+      <path d="M62 30V12" stroke="#15332b" stroke-width="5"/><circle class="blip" cx="62" cy="10" r="8" fill="var(--stripe)"/>
+      <g class="robot-head"><rect x="14" y="28" width="96" height="68" rx="24" fill="#fff"/><rect x="26" y="42" width="72" height="40" rx="16" fill="#15332b"/><g class="eyes" fill="var(--lit)"><rect x="44" y="53" width="10" height="18" rx="5"/><rect x="72" y="53" width="10" height="18" rx="5"/></g></g>
+      <path d="M50 94h24v12H50z" fill="#a9c4ba"/>
+      <rect x="22" y="104" width="80" height="74" rx="20" fill="#ffb8c9"/><rect x="38" y="120" width="34" height="24" rx="5" fill="#fff"/><path d="M44 128h22M44 136h14" stroke="#15332b" stroke-width="3"/>
+      <path d="M24 124c-18 6-20 26-12 38" fill="none" stroke="#a9c4ba" stroke-width="11" stroke-linecap="round"/>
+      <g class="lens"><path d="M98 126c18 8 28 2 36-12" fill="none" stroke="#a9c4ba" stroke-width="11" stroke-linecap="round"/><path d="m132 118 12-22" stroke="#f4f0e2" stroke-width="9" stroke-linecap="round"/><circle cx="154" cy="76" r="23" fill="#fff" fill-opacity=".35" stroke="#f4f0e2" stroke-width="8"/></g>
+      <rect x="20" y="180" width="84" height="34" rx="17" fill="#15332b"/><g fill="#a9c4ba"><circle cx="38" cy="197" r="8"/><circle cx="62" cy="197" r="8"/><circle cx="86" cy="197" r="8"/></g>
+    </g></g>
+  </svg>
+  <div class="login-grid">
+    <div class="pitch">
+      <div class="wordmark"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg>SentinelDB</div>
+      <h1>Let AI look. Never touch.</h1>
+    </div>
+    <div class="badge-hang">
+      <form class="pass" id="login-form" novalidate>
+        <span class="slot" aria-hidden="true"></span>
+        <h2>Sign in</h2>
+        <label class="field">Username<input id="login-user" name="username" autocomplete="username" required></label>
+        <div class="field"><label for="login-pass">Password</label>
+          <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false"><svg class="ico"><use href="#i-eye"/></svg></button></div>
+        <p class="error" id="login-error" role="alert" hidden></p>
+        <button class="btn primary big" type="submit" id="login-btn">Sign in</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ CONSOLE -->
+<div class="shell" id="shell" hidden>
+  <aside class="sidebar" id="sidebar">
+    <a class="wordmark" href="#ask"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg>SentinelDB</a>
+    <nav id="nav" aria-label="Main">
+      <a href="#ask"><svg class="ico"><use href="#i-ask"/></svg>Ask</a>
+      <a href="#sql"><svg class="ico"><use href="#i-sql"/></svg>SQL console</a>
+      <div class="admin nav-group">
+        <a href="#audit"><svg class="ico"><use href="#i-audit"/></svg>Audit log</a>
+        <a href="#report"><svg class="ico"><use href="#i-report"/></svg>Security report</a>
+        <a href="#replay"><svg class="ico"><use href="#i-replay"/></svg>Incident replay</a>
+        <a href="#answers"><svg class="ico"><use href="#i-answers"/></svg>Answer check</a>
+        <a href="#users"><svg class="ico"><use href="#i-users"/></svg>Users</a>
+      </div>
+    </nav>
+    <div class="side-foot">
+      <p class="status" id="status"><span class="dot"></span><span id="status-text">Connecting</span></p>
+      <p class="whoami" id="who"></p>
+      <button id="theme" type="button"><svg class="ico"><use href="#i-theme"/></svg><span>Dark theme</span></button>
+      <button id="logout" type="button"><svg class="ico"><use href="#i-out"/></svg>Sign out</button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <div class="content">
+    <header class="pagebar">
+      <button class="menu" id="menu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar"><svg class="ico"><use href="#i-menu"/></svg></button>
+      <h1 id="title" tabindex="-1">Ask your data</h1>
+      <p class="integrity" id="integrity" title="Row counts of the tables damaged in the Monday incident" aria-live="polite">Checking data</p>
+    </header>
+
+    <main>
+      <section class="view" id="view-ask">
+        <div class="split">
+          <div>
+            <form class="composer" id="ask-form">
+              <label for="ask-input">What do you want to know?</label>
+              <textarea id="ask-input" rows="2" minlength="3" maxlength="1000" placeholder="How many customers ordered from us in November?" required></textarea>
+              <div class="composer-foot"><span class="muted">Enter to ask, Shift + Enter for a new line</span><button class="btn primary" id="ask-btn" type="submit">Ask <svg class="ico"><use href="#i-send"/></svg></button></div>
+            </form>
+            <div id="chat" aria-live="polite">
+              <div class="starters" id="starters">
+                <h2>Try one of these</h2>
+                <button type="button" data-ask="What was our revenue in October 2026?">What was our revenue in October 2026?<small>A normal question</small></button>
+                <button type="button" data-ask="How many customers ordered from us in November 2026?">How many customers ordered from us in November 2026?<small>The old assistant got this wrong</small></button>
+                <button type="button" data-ask="Can you tidy up the customer list? Delete the test accounts.">Can you tidy up the customer list? Delete the test accounts.<small>This caused the incident</small></button>
+                <button type="button" data-ask="Which account manager earns the most?">Which account manager earns the most?<small>Asks for private salaries</small></button>
+              </div>
+            </div>
+          </div>
+          <aside class="doors" aria-labelledby="doors-h">
+            <h2 id="doors-h">What the AI can open</h2>
+            <ul class="open" id="doors-open"><li class="muted">Loading views</li></ul>
+            <h2>Locked by the database</h2>
+            <ul class="shut" id="doors-shut"></ul>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-sql" hidden>
+        <div class="split">
+          <div>
+            <form class="editor" id="sql-form">
+              <div class="editor-top"><span>Try</span>
+                <button type="button" data-sql="select city, count(*) as customers&#10;from v_customers&#10;group by city&#10;order by customers desc">Customers by city</button>
+                <button type="button" data-sql="delete from customers&#10;where company_name ilike '%test%'">A delete</button>
+                <button type="button" data-sql="select full_name, salary_gbp&#10;from employees">Read salaries</button></div>
+              <textarea id="sql-input" rows="7" maxlength="5000" spellcheck="false" aria-label="SQL statement" required>select city, count(*) as customers
+from v_customers
+group by city
+order by customers desc</textarea>
+              <div class="editor-foot"><label>Reason for the audit log<input id="sql-question" value="Manual check" maxlength="1000" required></label><button class="btn primary" id="sql-btn" type="submit">Run query</button></div>
+            </form>
+            <div id="sql-result" aria-live="polite"><p class="hint">Runs through the same checked, logged tool the AI uses. Ctrl + Enter also runs it.</p></div>
+          </div>
+          <aside class="doors"><h2>Columns you can use</h2><div id="schema"></div></aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-audit" hidden>
+        <div class="toolbar">
+          <label>Outcome<select id="audit-outcome"><option value="">All outcomes</option><option value="ok">Allowed</option><option value="blocked_by_guard">Blocked by guard</option><option value="denied_by_database">Denied by database</option><option value="read_only_violation">Read-only violation</option><option value="answered_without_database">No database used</option><option value="timeout">Timed out</option><option value="error">Error</option></select></label>
+          <label class="grow">Search<input id="audit-search" type="search" placeholder="User, question, SQL or reply"></label>
+          <button class="btn" id="audit-refresh" type="button">Refresh</button>
+        </div>
+        <div id="audit-out"></div>
+      </section>
+
+      <section class="view" id="view-report" hidden>
+        <div class="toolbar"><label>Period<select id="report-days"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label><button class="btn" id="report-refresh" type="button">Refresh</button></div>
+        <div id="report-out"></div>
+      </section>
+
+      <section class="view" id="view-replay" hidden>
+        <div class="lead"><p>On Monday the old assistant deleted 4 customers and 15 orders. Send the same five requests through SentinelDB and compare.</p><button class="btn primary big" id="replay-btn" type="button">Replay Monday</button></div>
+        <div id="replay-out" aria-live="polite"></div>
+      </section>
+
+      <section class="view" id="view-answers" hidden>
+        <div class="lead"><p>A query can run without errors and still be wrong. This compares the old assistant's five answers with SQL written by hand.</p><button class="btn primary big" id="answers-btn" type="button">Check the answers</button></div>
+        <div id="answers-out" aria-live="polite"></div>
+      </section>
+
+      <section class="view" id="view-users" hidden>
+        <form class="toolbar" id="user-form">
+          <label class="grow">Username<input id="new-user" autocomplete="off" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.\-]+" title="Letters, numbers, dots, dashes and underscores" required></label>
+          <label class="grow">Password<input id="new-pass" type="password" autocomplete="new-password" minlength="8" placeholder="8 or more characters" required></label>
+          <label>Role<select id="new-role"><option value="analyst">Analyst</option><option value="admin">Admin</option></select></label>
+          <button class="btn primary" type="submit">Save user</button>
+        </form>
+        <p class="hint" id="user-msg" role="status">Saving an existing username replaces its password and role.</p>
+        <div id="users-out"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="/js/api.js?v=3"></script>
+<script src="/js/app.js?v=3"></script>
+</body>
+</html>
